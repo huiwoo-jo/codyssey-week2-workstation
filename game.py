@@ -1,5 +1,6 @@
 # game.py
 from quiz import Quiz
+from utils import get_validated_input
 
 class QuizGame:
     """퀴즈 게임의 진행, 정답 판정, 결과 계산을 담당"""
@@ -30,7 +31,7 @@ class QuizGame:
                 print(f"  {choice_idx}) {choice}")
 
             # 정답 입력 받기 및 예외 처리
-            user_answer = self._get_user_choice(len(quiz.choices))
+            user_answer = get_validated_input("답을 선택하세요 (번호 입력): ", 1, len(quiz.choices))
 
             # 정답/오답 여부 출력
             if quiz.is_correct(user_answer):
@@ -41,16 +42,6 @@ class QuizGame:
 
         # 최종 결과 출력
         self._display_result(score, len(self.quizzes))
-
-    def _get_user_choice(self, total_choices: int) -> int:
-        """사용자로부터 유효한 선택지 번호를 입력받습니다."""
-        while True:
-            raw_input = input("답을 선택하세요 (번호 입력): ").strip()
-            if raw_input.isdigit():
-                choice = int(raw_input)
-                if 1 <= choice <= total_choices:
-                    return choice
-            print(f"⚠️ 1부터 {total_choices} 사이의 숫자를 입력해주세요.")
 
     def _display_result(self, score: int, total: int) -> None:
         """최종 결과 출력"""
