@@ -1,5 +1,6 @@
 # main.py
 
+from game import QuizGame
 from quiz import Quiz, get_default_quizzes
 import sys
 
@@ -54,7 +55,9 @@ def main() -> None:
         choice = get_validated_input("메뉴 선택 (1-5): ", 1, 5)
 
         if choice == 1:
-            print("\n[선택] 퀴즈 풀기 (구현 예정)")
+            # QuizGame 객체 생성 및 퀴즈 시작
+            game = QuizGame(quizzes)
+            game.start()
         elif choice == 2:
             print("\n[선택] 퀴즈 추가 (구현 예정)")
         elif choice == 3:
