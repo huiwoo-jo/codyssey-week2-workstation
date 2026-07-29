@@ -1,3 +1,6 @@
+# main.py
+
+from quiz import Quiz, get_default_quizzes
 import sys
 
 def get_validated_input(prompt: str, min_val: int, max_val: int) -> int:
@@ -41,6 +44,11 @@ def display_menu() -> None:
     print("========================================")
 
 def main() -> None:
+    quizzes: list[Quiz] = get_default_quizzes()
+
+    """출력 확인용 임시 데이터"""
+    print(f"✅ 기본 퀴즈 {len(quizzes)}개가 정상 로드되었습니다.")
+
     while True:
         display_menu()
         choice = get_validated_input("메뉴 선택 (1-5): ", 1, 5)
