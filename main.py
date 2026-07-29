@@ -1,8 +1,8 @@
 # main.py
 
-from game import QuizGame
-from quiz import Quiz, get_default_quizzes
-from utils import get_validated_input
+from src.game import QuizGame
+from src.quiz import Quiz, get_default_quizzes
+from src.utils import get_validated_input
 
 def display_menu() -> None:
     """[화면] 게임 메뉴 선택"""

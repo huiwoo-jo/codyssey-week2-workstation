@@ -1,6 +1,6 @@
 # game.py
-from quiz import Quiz
-from utils import get_validated_input
+from src.quiz import Quiz
+from src.utils import get_validated_input
 
 class QuizGame:
     """퀴즈 게임의 진행, 정답 판정, 결과 계산을 담당"""
