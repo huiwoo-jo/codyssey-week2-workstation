@@ -321,7 +321,7 @@ class QuizGame:
         print(f"\n선택된 퀴즈: Q. {selected_quiz.question}")
 
         raw_confirm = (
-            input("정말로 이 퀴즈를 삭제하시겠습니까? (y/N): ").strip()
+            get_validated_input("정말로 이 퀴즈를 삭제하시겠습니까? (y/N): ").strip()
         )
         handle_global_commands(raw_confirm)
 
