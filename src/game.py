@@ -87,14 +87,15 @@ class QuizGame:
         print("2. 퀴즈 추가")
         print("3. 퀴즈 목록")
         print("4. 점수 확인")
-        print("5. 퀴즈 종료")
+        print("5. 퀴즈 삭제")
+        print("6. 퀴즈 종료")
         print("========================================")
 
     def run(self) -> None:
         """전체 게임 메인 실행 루프"""
         while True:
             self.display_menu()
-            choice = get_validated_input("메뉴 선택 (1-5): ", 1, 5)
+            choice = get_validated_input("메뉴 선택 (1-6): ", 1, 6)
 
             if choice == 1:
                 self.start_quiz()
@@ -105,6 +106,8 @@ class QuizGame:
             elif choice == 4:
                 self.show_best_score()
             elif choice == 5:
+                self.delete_quiz()
+            elif choice == 6:
                 print("\n게임을 종료합니다. 이용해 주셔서 감사합니다!")
                 break
 
@@ -228,6 +231,38 @@ class QuizGame:
                 print(f"    💡 힌트: {quiz.hint}")
 
         print("\n========================================")
+
+    def delete_quiz(self) -> None:
+        """퀴즈 삭제"""
+        print("\n========================================")
+        print("            🗑️ 퀴즈 삭제")
+        print("========================================")
+
+        if not self.quizzes:
+            print("⚠️ 삭제할 퀴즈가 없습니다.")
+            print("========================================")
+            return
+
+        for idx, quiz in enumerate(self.quizzes, start=1):
+            print(f"[{idx}] {quiz.question}")
+
+        print("========================================")
+        target_idx = get_validated_input(
+            f"삭제할 퀴즈 번호를 선택하세요 (1-{len(self.quizzes)}): ",
+            1,
+            len(self.quizzes),
+        )
+
+        selected_quiz = self.quizzes[target_idx - 1]
+        print(f"\n선택된 퀴즈: Q. {selected_quiz.question}")
+
+        confirm = input("정말로 이 퀴즈를 삭제하시겠습니까? (y/N): ").strip().lower()
+        if confirm == "y":
+            deleted_quiz = self.quizzes.pop(target_idx - 1)
+            self.save_state()
+            print(f"\n✅ '{deleted_quiz.question}' 퀴즈가 삭제되고 state.json에 반영되었습니다.")
+        else:
+            print("\n❌ 퀴즈 삭제가 취소되었습니다.")
 
     def show_best_score(self) -> None:
         """최고 점수 확인"""
