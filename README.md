@@ -60,24 +60,20 @@
 - 풀이/추가/삭제 등 어느 단계에서든 `B` 입력 시 안전하게 메인 메뉴로 복귀
 - `Q` 입력 시 프로그램을 즉시 종료
 
-
 ### 2. 퀴즈 풀기
 - 무작위 순서로 문제를 출제하고 원하는 문제 수를 선택하여 풀이
+- 문제는 랜덤한 순서로 출제
 - 힌트(`H`) 확인 시 점수가 50% 차감되며, 풀이 완료 후 최고 점수를 자동으로 비교하여 갱신
-
 
 ### 3. 퀴즈 추가 & 목록 조회
 - 문제, 4개 선택지, 정답, 선택적 힌트를 등록
 - 전체 등록된 퀴즈 목록을 한눈에 조회
 
-
 ### 4. 퀴즈 삭제
 - 등록된 퀴즈를 삭제할 수 있으며, 실수 방지를 위한 Confirmation(확인) 절차를 거칩니다.
 
-
 ### 5. 점수 확인 및 히스토리
 - 역대 최고 점수 및 과거 게임 플레이 기록(일시, 정답 수, 점수)을 조회합니다.
-
 
 ### 6. 안전한 데이터 관리 (Atomic Write & Migration)
 - 저장 중 비정상 종료 시 파일 손상을 방지하는 원자적 파일 교체 방식을 적용
@@ -144,23 +140,54 @@ CODYSSEY-WEEK2-WORKSTATION/
 ## 8. CLI 실행 화면
 
 ### 8-1. 메인 메뉴 및 데이터 로드
-
-
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/c233e188-57a3-4089-8339-af23d31d59ea" />
 
 ---
 
 ### 8-2. 퀴즈 풀기 및 힌트 사용
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/93863f27-9077-4e1d-896f-66f6d562a8f1" />
+
+---
+### 8-3. 퀴즈 결과 확인
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/a3d85e27-fae5-4e94-963e-ee58f0a10c1c" />
+
+---
+
+### 8-4. 퀴즈 추가
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/7da5d2cc-7596-4a51-9b78-4043454cd71d" />
+
+---
+## 8-5. 퀴즈 목록 확인
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/36d5c5a1-532b-41de-b6b6-d597f4bb5090" />
+
+---
+
+### 8-6. 최고 점수 확인
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/1c3bd1a5-1371-47dc-95e2-0641c6ba8bf7" />
+
+---
+### 8-7. 점수 기록 확인
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/0f7dc764-de45-4c4c-b9d6-0cf008eec882" />
+
+---
+### 8-8. 퀴즈 삭제
+[삭제 취소]
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/6fb03b3a-0955-4f32-9b4b-0661514a779a" />
+
+[삭제 진행]
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/075440f4-54e5-42d6-b739-c2b9d1de3942" />
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/b8d8ba1e-85c9-48b7-9197-f82a258bd83a" />
 
 
 ---
 
-### 8-3. 퀴즈 추가 및 목록 확인
-
-
+### 8-8. 뒤로가기 
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/a34f5948-fdab-4f39-b3d8-be331581526e" />
 
 ---
+### 8-9. 종료
+<img width="1470" height="923" alt="image" src="https://github.com/user-attachments/assets/6c5cbe48-e630-46b8-9419-1e45bbb4ec12" />
 
-### 8-4. 점수 및 히스토리 확인
 
 <br/>
 
