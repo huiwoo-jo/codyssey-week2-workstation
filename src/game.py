@@ -109,16 +109,32 @@ class QuizGame:
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기 (랜덤 출제 적용) 및 최고 점수 비교/갱신"""
-        if not self.quizzes:
+        """퀴즈 풀기 (문제 수 선택 및 랜덤 출제 적용) 및 최고 점수 비교/갱신"""
+        total_available = len(self.quizzes)
+        if total_available == 0:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
             return
 
-        # 원본 리스트 보호를 위해 복사 후 랜덤 셔플
+        print("\n========================================")
+        print("            📝 퀴즈 시작")
+        print("========================================")
+        print(f"현재 등록된 총 퀴즈 수: {total_available}개")
+
+        # 1. 풀 문제 수 선택 (1 ~ 전체 퀴즈 수)
+        question_count = get_validated_input(
+            f"풀고 싶은 문제 수를 입력하세요 (1-{total_available}): ",
+            1,
+            total_available,
+        )
+
+        # 2. 원본 리스트 복사 후 셔플 & 지정한 개수만큼 선택
         quizzes_to_play = self.quizzes.copy()
         random.shuffle(quizzes_to_play)
+        quizzes_to_play = quizzes_to_play[:question_count]
 
-        print(f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (랜덤 출제)")
+        print(
+            f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (랜덤 추출 완료)"
+        )
         print("========================================")
 
         score = 0
@@ -141,13 +157,17 @@ class QuizGame:
 
         self._display_result(score, len(quizzes_to_play))
 
-        # 💡 첫 플레이이거나 기존 최고 점수보다 높을 경우 최고 점수로 인정 및 갱신
+        # 최고 점수 비교 및 갱신
         if not self.has_played or score > self.best_score:
             if not self.has_played:
-                print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점")
+                print(
+                    f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점"
+                )
             else:
-                print(f"\n🎉 최고 점수가 갱신되었습니다! ({self.best_score}점 ➔ {score}점)")
-            
+                print(
+                    f"\n🎉 최고 점수가 갱신되었습니다! ({self.best_score}점 ➔ {score}점)"
+                )
+
             self.best_score = score
             self.has_played = True
             self.save_state()
