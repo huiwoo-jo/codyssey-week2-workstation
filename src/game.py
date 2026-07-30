@@ -8,51 +8,67 @@ STATE_FILE = "state.json"
 
 
 class QuizGame:
-    """게임 진행 및 퀴즈 데이터(state.json) 관리를 담당하는 클래스"""
+    """게임 진행 및 퀴즈/점수 데이터(state.json) 관리를 담당하는 클래스"""
 
     def __init__(self) -> None:
-        """QuizGame 인스턴스 생성 시 state.json에서 퀴즈 데이터 로드"""
+        """QuizGame 인스턴스 생성 시 state.json에서 데이터 로드"""
         self.quizzes: list[Quiz] = []
+        self.high_score: int = 0
+        self.has_played: bool = False
         self.load_state()
 
     # --- [파일 저장 및 불러오기] ---
     def load_state(self) -> None:
-        """state.json 파일에서 퀴즈 목록을 불러옴 (손상 및 스키마 미부합 시 기본 데이터로 초기화)"""
+        """state.json 파일에서 퀴즈 목록과 최고 점수를 불러옴"""
         if os.path.exists(STATE_FILE):
             try:
                 with open(STATE_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
 
-                # 탑레벨 페이로드 및 quizzes 필드 구조 검증
                 if not isinstance(data, dict):
                     raise ValueError("최상위 페이로드가 딕셔너리 형태가 아닙니다.")
 
+                # 1. quizzes 검증
                 raw_quizzes = data.get("quizzes")
                 if not isinstance(raw_quizzes, list):
                     raise ValueError("quizzes 필드가 리스트 형태가 아닙니다.")
-
-                # 각 퀴즈 레코드 스키마 검증 및 로드
                 self.quizzes = [Quiz.from_dict(q) for q in raw_quizzes]
+
+                # 2. high_score 검증
+                high_score = data.get("high_score", 0)
+                if not isinstance(high_score, int) or isinstance(high_score, bool) or high_score < 0:
+                    raise ValueError("high_score 필드는 0 이상의 정수여야 합니다.")
+                self.high_score = high_score
+
+                # 3. has_played 검증
+                has_played = data.get("has_played", False)
+                if not isinstance(has_played, bool):
+                    raise ValueError("has_played 필드는 불리언 형태여야 합니다.")
+                self.has_played = has_played
+
                 return
 
             except (json.JSONDecodeError, KeyError, ValueError) as e:
                 print(f"⚠️ state.json 데이터 손상 또는 형식이 유효하지 않아 기본 데이터로 초기화합니다. ({e})")
 
-        # 파일이 없거나 손상된 경우 초기 기본 데이터 세팅 및 최초 저장
         self.quizzes = get_default_quizzes()
+        self.high_score = 0
+        self.has_played = False
         self.save_state()
 
     def save_state(self) -> None:
         """임시 파일 작성 후 교체하는 원자적 쓰기(Atomic Write) 방식으로 state.json 안전하게 저장"""
         temp_file = f"{STATE_FILE}.tmp"
-        data = {"quizzes": [quiz.to_dict() for quiz in self.quizzes]}
+        data = {
+            "high_score": self.high_score,
+            "has_played": self.has_played,
+            "quizzes": [quiz.to_dict() for quiz in self.quizzes]
+        }
 
         try:
-            # 1. 임시 파일에 데이터 먼저 저장
             with open(temp_file, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=4)
 
-            # 2. 직렬화 성공 후 원자적으로 기존 파일과 교체
             os.replace(temp_file, STATE_FILE)
         except Exception as e:
             if os.path.exists(temp_file):
@@ -85,14 +101,14 @@ class QuizGame:
             elif choice == 3:
                 self.list_quizzes()
             elif choice == 4:
-                print("\n[선택] 점수 확인 (구현 예정)")
+                self.show_high_score()
             elif choice == 5:
                 print("\n게임을 종료합니다. 이용해 주셔서 감사합니다!")
                 break
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기 실행"""
+        """퀴즈 풀기 및 최고 점수 비교/갱신"""
         if not self.quizzes:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
             return
@@ -120,29 +136,40 @@ class QuizGame:
 
         self._display_result(score, len(self.quizzes))
 
+        # 💡 첫 플레이이거나 기존 최고 점수보다 높을 경우 최고 점수로 인정 및 갱신
+        if not self.has_played or score > self.high_score:
+            if not self.has_played:
+                print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점")
+            else:
+                print(f"\n🎉 최고 점수가 갱신되었습니다! ({self.high_score}점 ➔ {score}점)")
+            
+            self.high_score = score
+            self.has_played = True
+            self.save_state()
+        else:
+            # 첫 플레이는 아니지만 점수가 갱신되지 않았더라도 완주 상태를 유지 및 저장
+            if not self.has_played:
+                self.has_played = True
+                self.save_state()
+
     def add_quiz(self) -> None:
         """새 퀴즈 추가 및 state.json 영속화"""
         print("\n========================================")
         print("            ➕ 새 퀴즈 추가")
         print("========================================")
 
-        # 1. 문제 입력 (Ctrl+C / EOF 안전 처리)
         question = get_validated_string_input("문제 내용을 입력하세요: ")
 
-        # 2. 선택지 4개 입력 (Ctrl+C / EOF 안전 처리)
         choices = []
         for i in range(1, 5):
             choice = get_validated_string_input(f"선택지 {i}번을 입력하세요: ")
             choices.append(choice)
 
-        # 3. 정답 번호 입력 (1~4)
         answer = get_validated_input("정답 번호를 입력하세요 (1-4): ", 1, 4)
 
-        # 4. 객체 생성 및 리스트 추가
         new_quiz = Quiz(question=question, choices=choices, answer=answer)
         self.quizzes.append(new_quiz)
 
-        # 5. state.json 원자적 저장
         self.save_state()
         print("\n✅ 새 퀴즈가 성공적으로 등록 및 state.json에 저장되었습니다!")
 
@@ -164,6 +191,19 @@ class QuizGame:
                 print(f"    {choice_idx}) {choice}{mark}")
 
         print("\n========================================")
+
+    def show_high_score(self) -> None:
+        """최고 점수 확인 (플레이 기록 존재 여부 판별)"""
+        print("\n========================================")
+        print("            🏆 최고 점수 확인")
+        print("========================================")
+
+        if not self.has_played:
+            print("⚠️ 아직 진행한 퀴즈 기록이 없습니다. (퀴즈를 풀고 점수를 등록해 보세요!)")
+        else:
+            print(f"🥇 현재 최고 점수: {self.high_score}점")
+
+        print("========================================")
 
     def _display_result(self, score: int, total: int) -> None:
         """최종 결과 출력"""
