@@ -7,13 +7,14 @@ import random
 import sys
 from src.quiz import Quiz, get_default_quizzes
 from src.utils import (
+    ReturnToMainMenu,
+    get_quiz_answer_input,
     get_validated_input,
     get_validated_string_input,
-    get_quiz_answer_input,
+    handle_global_commands,
 )
 
 STATE_FILE = "state.json"
-
 
 class QuizGame:
     """게임 진행 및 퀴즈/점수 데이터(state.json) 관리를 담당하는 클래스"""
@@ -38,13 +39,11 @@ class QuizGame:
                         "최상위 페이로드가 딕셔너리 형태가 아닙니다."
                     )
 
-                # 1. quizzes 검증
                 raw_quizzes = data.get("quizzes")
                 if not isinstance(raw_quizzes, list):
                     raise ValueError("quizzes 필드가 리스트 형태가 아닙니다.")
                 self.quizzes = [Quiz.from_dict(q) for q in raw_quizzes]
 
-                # 2. best_score / best_score 검증
                 best_score = data.get("best_score", data.get("best_score", 0.0))
                 if (
                     isinstance(best_score, bool)
@@ -56,13 +55,11 @@ class QuizGame:
                     )
                 self.best_score = float(best_score)
 
-                # 3. has_played 검증
                 has_played = data.get("has_played", False)
                 if not isinstance(has_played, bool):
                     raise ValueError("has_played 필드는 불리언 형태여야 합니다.")
                 self.has_played = has_played
 
-                # 4. history 검증
                 raw_history = data.get("history", [])
                 if isinstance(raw_history, list):
                     self.history = raw_history
@@ -83,7 +80,7 @@ class QuizGame:
         self.save_state()
 
     def save_state(self) -> None:
-        """임시 파일 작성 후 교체하는 원자적 쓰기(Atomic Write) 방식으로 state.json 안전하게 저장"""
+        """원자적 쓰기(Atomic Write) 방식으로 state.json 안전하게 저장"""
         temp_file = f"{STATE_FILE}.tmp"
         data = {
             "best_score": self.best_score,
@@ -113,32 +110,37 @@ class QuizGame:
         print("3. 퀴즈 목록")
         print("4. 점수 및 기록 확인")
         print("5. 퀴즈 삭제")
-        print("6. 퀴즈 종료")
+        print("6. 퀴즈 종료 (또는 Q)")
         print("========================================")
 
     def run(self) -> None:
-        """전체 게임 메인 실행 루프"""
+        """전체 게임 메인 실행 루프 (ReturnToMainMenu 예외 포획 적용)"""
         while True:
-            self.display_menu()
-            choice = get_validated_input("메뉴 선택 (1-6): ", 1, 6)
+            try:
+                self.display_menu()
+                choice = get_validated_input("메뉴 선택 (1-6): ", 1, 6)
 
-            if choice == 1:
-                self.start_quiz()
-            elif choice == 2:
-                self.add_quiz()
-            elif choice == 3:
-                self.list_quizzes()
-            elif choice == 4:
-                self.show_score_menu()
-            elif choice == 5:
-                self.delete_quiz()
-            elif choice == 6:
-                print("\n게임을 종료합니다. 이용해 주셔서 감사합니다!")
-                break
+                if choice == 1:
+                    self.start_quiz()
+                elif choice == 2:
+                    self.add_quiz()
+                elif choice == 3:
+                    self.list_quizzes()
+                elif choice == 4:
+                    self.show_score_menu()
+                elif choice == 5:
+                    self.delete_quiz()
+                elif choice == 6:
+                    print("\n 게임을 종료합니다. 이용해 주셔서 감사합니다!")
+                    break
+
+            except ReturnToMainMenu:
+                print("\n↩️ 진행 중인 작업을 취소하고 메인 메뉴로 돌아갑니다.")
+                continue
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기 및 결과 히스토리 기록"""
+        """퀴즈 풀기"""
         total_available = len(self.quizzes)
         if total_available == 0:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
@@ -146,6 +148,7 @@ class QuizGame:
 
         print("\n========================================")
         print("            📝 퀴즈 시작")
+        print("    (B: 이전 메뉴 / Q: 게임 종료)")
         print("========================================")
         print(f"현재 등록된 총 퀴즈 수: {total_available}개")
 
@@ -160,7 +163,7 @@ class QuizGame:
         quizzes_to_play = quizzes_to_play[:question_count]
 
         print(
-            f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (힌트 사용 시 50% 감점)"
+            f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (힌트: H, 이전 메뉴: B, 종료: Q / 힌트 사용 시 50% 감점)"
         )
         print("========================================")
 
@@ -175,7 +178,7 @@ class QuizGame:
             hint_used = False
             while True:
                 user_input = get_quiz_answer_input(
-                    "답을 선택하세요 (1-4 입력, 💡 힌트 보기: H): ",
+                    "답을 선택하세요 (1-4 입력, 힌트 보기: H, 힌트 사용 시 50% 감점): ",
                     1,
                     len(quiz.choices),
                 )
@@ -205,7 +208,6 @@ class QuizGame:
 
         self._display_result(score, len(quizzes_to_play))
 
-        # 히스토리 기록 추가
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         record = {
             "played_at": now_str,
@@ -214,7 +216,6 @@ class QuizGame:
         }
         self.history.append(record)
 
-        # 최고 점수 비교 및 갱신
         if not self.has_played or score > self.best_score:
             score_str = f"{score:g}"
             best_score_str = f"{self.best_score:g}"
@@ -239,6 +240,7 @@ class QuizGame:
         """새 퀴즈 추가"""
         print("\n========================================")
         print("            ➕ 새 퀴즈 추가")
+        print("    (B: 이전 메뉴 / Q: 게임 종료)")
         print("========================================")
 
         question = get_validated_string_input("문제 내용을 입력하세요: ")
@@ -251,20 +253,26 @@ class QuizGame:
         answer = get_validated_input("정답 번호를 입력하세요 (1-4): ", 1, 4)
 
         try:
-            hint = input(
-                "힌트를 입력하세요 (선택 사항, Enter 시 건너뜀): "
+            raw_hint = input(
+                "힌트를 입력하세요 (선택 사항, Enter 시 건너뜀, B: 이전 메뉴): "
             ).strip()
+            handle_global_commands(raw_hint)
+            hint = raw_hint
         except (KeyboardInterrupt, EOFError):
             print(
                 "\n\n⚠️ 프로그램 종료 요청이 감지되었습니다. 퀴즈를 종료합니다."
             )
             sys.exit(0)
-            
-        new_quiz = Quiz(question=question, choices=choices, answer=answer, hint=hint)
+
+        new_quiz = Quiz(
+            question=question, choices=choices, answer=answer, hint=hint
+        )
         self.quizzes.append(new_quiz)
 
         self.save_state()
-        print("\n✅ 새 퀴즈가 성공적으로 등록 및 state.json에 저장되었습니다!")
+        print(
+            "\n✅ 새 퀴즈가 성공적으로 등록 및 state.json에 저장되었습니다!"
+        )
 
     def list_quizzes(self) -> None:
         """등록된 퀴즈 목록 보기"""
@@ -291,6 +299,7 @@ class QuizGame:
         """퀴즈 삭제"""
         print("\n========================================")
         print("            🗑️ 퀴즈 삭제")
+        print("    (B: 이전 메뉴 / Q: 게임 종료)")
         print("========================================")
 
         if not self.quizzes:
@@ -311,18 +320,25 @@ class QuizGame:
         selected_quiz = self.quizzes[target_idx - 1]
         print(f"\n선택된 퀴즈: Q. {selected_quiz.question}")
 
-        confirm = input("정말로 이 퀴즈를 삭제하시겠습니까? (y/N): ").strip().lower()
-        if confirm == "y":
+        raw_confirm = (
+            input("정말로 이 퀴즈를 삭제하시겠습니까? (y/N): ").strip()
+        )
+        handle_global_commands(raw_confirm)
+
+        if raw_confirm.lower() == "y":
             deleted_quiz = self.quizzes.pop(target_idx - 1)
             self.save_state()
-            print(f"\n✅ '{deleted_quiz.question}' 퀴즈가 삭제되고 state.json에 반영되었습니다.")
+            print(
+                f"\n✅ '{deleted_quiz.question}' 퀴즈가 삭제되고 state.json에 반영되었습니다."
+            )
         else:
             print("\n❌ 퀴즈 삭제가 취소되었습니다.")
 
     def show_score_menu(self) -> None:
-        """💡 점수 및 기록 서브 메뉴"""
+        """점수 및 기록 서브 메뉴"""
         print("\n========================================")
         print("         🏆 점수 및 기록 확인")
+        print("    (B: 이전 메뉴 / Q: 게임 종료)")
         print("========================================")
         print("1. 최고 점수 확인")
         print("2. 전체 플레이 히스토리 보기")
@@ -350,7 +366,7 @@ class QuizGame:
         print("========================================")
 
     def show_history(self) -> None:
-        """💡 히스토리 기록 출력"""
+        """히스토리 기록 출력"""
         print("\n========================================")
         print("         📜 플레이 히스토리")
         print("========================================")
