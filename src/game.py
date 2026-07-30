@@ -1,9 +1,14 @@
 # src/game.py
+
 import json
 import os
 import random
 from src.quiz import Quiz, get_default_quizzes
-from src.utils import get_validated_input, get_validated_string_input
+from src.utils import (
+    get_validated_input,
+    get_validated_string_input,
+    get_quiz_answer_input,
+)
 
 STATE_FILE = "state.json"
 
@@ -12,9 +17,8 @@ class QuizGame:
     """게임 진행 및 퀴즈/점수 데이터(state.json) 관리를 담당하는 클래스"""
 
     def __init__(self) -> None:
-        """QuizGame 인스턴스 생성 시 state.json에서 데이터 로드"""
         self.quizzes: list[Quiz] = []
-        self.best_score: int = 0
+        self.best_score: float = 0.0
         self.has_played: bool = False
         self.load_state()
 
@@ -29,19 +33,16 @@ class QuizGame:
                 if not isinstance(data, dict):
                     raise ValueError("최상위 페이로드가 딕셔너리 형태가 아닙니다.")
 
-                # 1. quizzes 검증
                 raw_quizzes = data.get("quizzes")
                 if not isinstance(raw_quizzes, list):
                     raise ValueError("quizzes 필드가 리스트 형태가 아닙니다.")
                 self.quizzes = [Quiz.from_dict(q) for q in raw_quizzes]
 
-                # 2. best_score 검증
-                best_score = data.get("best_score", 0)
-                if not isinstance(best_score, int) or isinstance(best_score, bool) or best_score < 0:
-                    raise ValueError("best_score 필드는 0 이상의 정수여야 합니다.")
-                self.best_score = best_score
+                best_score = data.get("best_score", data.get("best_score", 0.0))
+                if isinstance(best_score, bool) or not isinstance(best_score, (int, float)) or best_score < 0:
+                    raise ValueError("best_score/best_score 필드는 0 이상의 숫자여야 합니다.")
+                self.best_score = float(best_score)
 
-                # 3. has_played 검증
                 has_played = data.get("has_played", False)
                 if not isinstance(has_played, bool):
                     raise ValueError("has_played 필드는 불리언 형태여야 합니다.")
@@ -53,7 +54,7 @@ class QuizGame:
                 print(f"⚠️ state.json 데이터 손상 또는 형식이 유효하지 않아 기본 데이터로 초기화합니다. ({e})")
 
         self.quizzes = get_default_quizzes()
-        self.best_score = 0
+        self.best_score = 0.0
         self.has_played = False
         self.save_state()
 
@@ -109,7 +110,7 @@ class QuizGame:
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기 (문제 수 선택 및 랜덤 출제 적용) 및 최고 점수 비교/갱신"""
+        """퀴즈 풀기"""
         total_available = len(self.quizzes)
         if total_available == 0:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
@@ -120,24 +121,20 @@ class QuizGame:
         print("========================================")
         print(f"현재 등록된 총 퀴즈 수: {total_available}개")
 
-        # 1. 풀 문제 수 선택 (1 ~ 전체 퀴즈 수)
         question_count = get_validated_input(
             f"풀고 싶은 문제 수를 입력하세요 (1-{total_available}): ",
             1,
             total_available,
         )
 
-        # 2. 원본 리스트 복사 후 셔플 & 지정한 개수만큼 선택
         quizzes_to_play = self.quizzes.copy()
         random.shuffle(quizzes_to_play)
         quizzes_to_play = quizzes_to_play[:question_count]
 
-        print(
-            f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (랜덤 추출 완료)"
-        )
+        print(f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (힌트 사용 시 50% 감점)")
         print("========================================")
 
-        score = 0
+        score = 0.0
         for idx, quiz in enumerate(quizzes_to_play, start=1):
             print(f"\n[문제 {idx}/{len(quizzes_to_play)}]")
             print(f"Q. {quiz.question}")
@@ -145,13 +142,28 @@ class QuizGame:
             for choice_idx, choice in enumerate(quiz.choices, start=1):
                 print(f"  {choice_idx}) {choice}")
 
-            user_answer = get_validated_input(
-                "답을 선택하세요 (번호 입력): ", 1, len(quiz.choices)
-            )
+            hint_used = False
+            while True:
+                user_input = get_quiz_answer_input(
+                    "답을 선택하세요 (1-4 입력, 💡 힌트 보기: H): ", 1, len(quiz.choices)
+                )
+
+                if user_input == "H":
+                    if hint_used:
+                        print("⚠️ 이미 이 문제의 힌트를 확인하셨습니다.")
+                    else:
+                        hint_text = quiz.hint if quiz.hint else "이 문제에는 등록된 힌트가 없습니다."
+                        print(f"💡 [힌트]: {hint_text} (정답 시 0.5점 부여)")
+                        hint_used = True
+                    continue
+
+                user_answer = int(user_input)
+                break
 
             if quiz.is_correct(user_answer):
-                print("⭕ 정답입니다!")
-                score += 1
+                earned_score = 0.5 if hint_used else 1.0
+                print(f"⭕ 정답입니다! (+{earned_score}점)")
+                score += earned_score
             else:
                 print(f"❌ 오답입니다. (정답: {quiz.answer}번)")
 
@@ -159,14 +171,12 @@ class QuizGame:
 
         # 최고 점수 비교 및 갱신
         if not self.has_played or score > self.best_score:
+            score_str = f"{score:g}"
+            best_score_str = f"{self.best_score:g}"
             if not self.has_played:
-                print(
-                    f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점"
-                )
+                print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score_str}점")
             else:
-                print(
-                    f"\n🎉 최고 점수가 갱신되었습니다! ({self.best_score}점 ➔ {score}점)"
-                )
+                print(f"\n🎉 최고 점수가 갱신되었습니다! ({best_score_str}점 ➔ {score_str}점)")
 
             self.best_score = score
             self.has_played = True
@@ -177,7 +187,7 @@ class QuizGame:
                 self.save_state()
 
     def add_quiz(self) -> None:
-        """새 퀴즈 추가 및 state.json 영속화"""
+        """새 퀴즈 추가"""
         print("\n========================================")
         print("            ➕ 새 퀴즈 추가")
         print("========================================")
@@ -190,15 +200,16 @@ class QuizGame:
             choices.append(choice)
 
         answer = get_validated_input("정답 번호를 입력하세요 (1-4): ", 1, 4)
+        hint = get_validated_string_input("힌트를 입력하세요 (선택 사항, Enter 시 건너뜀): ").strip()
 
-        new_quiz = Quiz(question=question, choices=choices, answer=answer)
+        new_quiz = Quiz(question=question, choices=choices, answer=answer, hint=hint)
         self.quizzes.append(new_quiz)
 
         self.save_state()
         print("\n✅ 새 퀴즈가 성공적으로 등록 및 state.json에 저장되었습니다!")
 
     def list_quizzes(self) -> None:
-        """등록된 퀴즈 목록 보기 (비어있을 경우 예외 처리)"""
+        """등록된 퀴즈 목록 보기"""
         print("\n========================================")
         print("            📋 퀴즈 목록")
         print("========================================")
@@ -213,6 +224,8 @@ class QuizGame:
             for choice_idx, choice in enumerate(quiz.choices, start=1):
                 mark = " (정답)" if choice_idx == quiz.answer else ""
                 print(f"    {choice_idx}) {choice}{mark}")
+            if quiz.hint:
+                print(f"    💡 힌트: {quiz.hint}")
 
         print("\n========================================")
 
@@ -225,16 +238,16 @@ class QuizGame:
         if not self.has_played:
             print("⚠️ 아직 진행한 퀴즈 기록이 없습니다. (퀴즈를 풀고 점수를 등록해 보세요!)")
         else:
-            print(f"🥇 현재 최고 점수: {self.best_score}점")
+            print(f"🥇 현재 최고 점수: {self.best_score:g}점")
 
         print("========================================")
 
-    def _display_result(self, score: int, total: int) -> None:
+    def _display_result(self, score: float, total: int) -> None:
         """최종 결과 출력"""
         print("\n========================================")
         print("           🎉 퀴즈 종료 🎉")
         print("========================================")
-        print(f"최종 점수: {score} / {total}점 (맞힌 개수: {score}개)")
+        print(f"최종 점수: {score:g} / {total}점")
         percentage = (score / total) * 100
         print(f"정답률: {percentage:.1f}%")
         print("========================================")
