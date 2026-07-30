@@ -219,4 +219,4 @@ CODYSSEY-WEEK2-WORKSTATION/
 다른 메뉴와 달리 파이썬 기본 `input()`을 그대로 사용하여 `KeyboardInterrupt` / `EOFError` 예외를 래핑하지 못했을 것이다.
 
 <b>[해결 방안]</b><br/>
-공통 입력 검증 헬퍼 함수(`get_validated_input`)로 교체하여 임의 예외 상황에서도 스택 트레이스 없이 안전하고 우아하게 종료(Graceful Exit)되도록 일관성 확보.
+공통 입력 검증 헬퍼 함수(`get_validated_string_input`)로 교체하여 임의 예외 상황에서도 스택 트레이스 없이 안전하고 우아하게 종료(Graceful Exit)되도록 일관성 확보.
