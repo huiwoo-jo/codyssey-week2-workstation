@@ -1,5 +1,6 @@
 # src/game.py
 
+from datetime import datetime
 import json
 import os
 import random
@@ -20,42 +21,64 @@ class QuizGame:
         self.quizzes: list[Quiz] = []
         self.best_score: float = 0.0
         self.has_played: bool = False
+        self.history: list[dict] = []
         self.load_state()
 
     # --- [파일 저장 및 불러오기] ---
     def load_state(self) -> None:
-        """state.json 파일에서 퀴즈 목록과 최고 점수를 불러옴"""
+        """state.json 파일에서 퀴즈 목록, 최고 점수, 히스토리를 불러옴"""
         if os.path.exists(STATE_FILE):
             try:
                 with open(STATE_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
 
                 if not isinstance(data, dict):
-                    raise ValueError("최상위 페이로드가 딕셔너리 형태가 아닙니다.")
+                    raise ValueError(
+                        "최상위 페이로드가 딕셔너리 형태가 아닙니다."
+                    )
 
+                # 1. quizzes 검증
                 raw_quizzes = data.get("quizzes")
                 if not isinstance(raw_quizzes, list):
                     raise ValueError("quizzes 필드가 리스트 형태가 아닙니다.")
                 self.quizzes = [Quiz.from_dict(q) for q in raw_quizzes]
 
+                # 2. best_score / best_score 검증
                 best_score = data.get("best_score", data.get("best_score", 0.0))
-                if isinstance(best_score, bool) or not isinstance(best_score, (int, float)) or best_score < 0:
-                    raise ValueError("best_score/best_score 필드는 0 이상의 숫자여야 합니다.")
+                if (
+                    isinstance(best_score, bool)
+                    or not isinstance(best_score, (int, float))
+                    or best_score < 0
+                ):
+                    raise ValueError(
+                        "best_score/best_score 필드는 0 이상의 숫자여야 합니다."
+                    )
                 self.best_score = float(best_score)
 
+                # 3. has_played 검증
                 has_played = data.get("has_played", False)
                 if not isinstance(has_played, bool):
                     raise ValueError("has_played 필드는 불리언 형태여야 합니다.")
                 self.has_played = has_played
 
+                # 4. history 검증
+                raw_history = data.get("history", [])
+                if isinstance(raw_history, list):
+                    self.history = raw_history
+                else:
+                    self.history = []
+
                 return
 
             except (json.JSONDecodeError, KeyError, ValueError) as e:
-                print(f"⚠️ state.json 데이터 손상 또는 형식이 유효하지 않아 기본 데이터로 초기화합니다. ({e})")
+                print(
+                    f"⚠️ state.json 데이터 손상 또는 형식이 유효하지 않아 기본 데이터로 초기화합니다. ({e})"
+                )
 
         self.quizzes = get_default_quizzes()
         self.best_score = 0.0
         self.has_played = False
+        self.history = []
         self.save_state()
 
     def save_state(self) -> None:
@@ -64,7 +87,8 @@ class QuizGame:
         data = {
             "best_score": self.best_score,
             "has_played": self.has_played,
-            "quizzes": [quiz.to_dict() for quiz in self.quizzes]
+            "history": self.history,
+            "quizzes": [quiz.to_dict() for quiz in self.quizzes],
         }
 
         try:
@@ -86,7 +110,7 @@ class QuizGame:
         print("1. 퀴즈 풀기")
         print("2. 퀴즈 추가")
         print("3. 퀴즈 목록")
-        print("4. 점수 확인")
+        print("4. 점수 및 기록 확인")
         print("5. 퀴즈 삭제")
         print("6. 퀴즈 종료")
         print("========================================")
@@ -104,7 +128,7 @@ class QuizGame:
             elif choice == 3:
                 self.list_quizzes()
             elif choice == 4:
-                self.show_best_score()
+                self.show_score_menu()
             elif choice == 5:
                 self.delete_quiz()
             elif choice == 6:
@@ -113,7 +137,7 @@ class QuizGame:
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기"""
+        """퀴즈 풀기 및 결과 히스토리 기록"""
         total_available = len(self.quizzes)
         if total_available == 0:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
@@ -134,7 +158,9 @@ class QuizGame:
         random.shuffle(quizzes_to_play)
         quizzes_to_play = quizzes_to_play[:question_count]
 
-        print(f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (힌트 사용 시 50% 감점)")
+        print(
+            f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (힌트 사용 시 50% 감점)"
+        )
         print("========================================")
 
         score = 0.0
@@ -148,14 +174,20 @@ class QuizGame:
             hint_used = False
             while True:
                 user_input = get_quiz_answer_input(
-                    "답을 선택하세요 (1-4 입력, 💡 힌트 보기: H): ", 1, len(quiz.choices)
+                    "답을 선택하세요 (1-4 입력, 💡 힌트 보기: H): ",
+                    1,
+                    len(quiz.choices),
                 )
 
                 if user_input == "H":
                     if hint_used:
                         print("⚠️ 이미 이 문제의 힌트를 확인하셨습니다.")
                     else:
-                        hint_text = quiz.hint if quiz.hint else "이 문제에는 등록된 힌트가 없습니다."
+                        hint_text = (
+                            quiz.hint
+                            if quiz.hint
+                            else "이 문제에는 등록된 힌트가 없습니다."
+                        )
                         print(f"💡 [힌트]: {hint_text} (정답 시 0.5점 부여)")
                         hint_used = True
                     continue
@@ -172,22 +204,35 @@ class QuizGame:
 
         self._display_result(score, len(quizzes_to_play))
 
+        # 히스토리 기록 추가
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        record = {
+            "played_at": now_str,
+            "total_questions": len(quizzes_to_play),
+            "score": score,
+        }
+        self.history.append(record)
+
         # 최고 점수 비교 및 갱신
         if not self.has_played or score > self.best_score:
             score_str = f"{score:g}"
             best_score_str = f"{self.best_score:g}"
             if not self.has_played:
-                print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score_str}점")
+                print(
+                    f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score_str}점"
+                )
             else:
-                print(f"\n🎉 최고 점수가 갱신되었습니다! ({best_score_str}점 ➔ {score_str}점)")
+                print(
+                    f"\n🎉 최고 점수가 갱신되었습니다! ({best_score_str}점 ➔ {score_str}점)"
+                )
 
             self.best_score = score
             self.has_played = True
-            self.save_state()
         else:
             if not self.has_played:
                 self.has_played = True
-                self.save_state()
+
+        self.save_state()
 
     def add_quiz(self) -> None:
         """새 퀴즈 추가"""
@@ -264,6 +309,21 @@ class QuizGame:
         else:
             print("\n❌ 퀴즈 삭제가 취소되었습니다.")
 
+    def show_score_menu(self) -> None:
+        """💡 점수 및 기록 서브 메뉴"""
+        print("\n========================================")
+        print("         🏆 점수 및 기록 확인")
+        print("========================================")
+        print("1. 최고 점수 확인")
+        print("2. 전체 플레이 히스토리 보기")
+        print("========================================")
+
+        sub_choice = get_validated_input("선택 (1-2): ", 1, 2)
+        if sub_choice == 1:
+            self.show_best_score()
+        elif sub_choice == 2:
+            self.show_history()
+
     def show_best_score(self) -> None:
         """최고 점수 확인"""
         print("\n========================================")
@@ -271,9 +331,32 @@ class QuizGame:
         print("========================================")
 
         if not self.has_played:
-            print("⚠️ 아직 진행한 퀴즈 기록이 없습니다. (퀴즈를 풀고 점수를 등록해 보세요!)")
+            print(
+                "⚠️ 아직 진행한 퀴즈 기록이 없습니다. (퀴즈를 풀고 점수를 등록해 보세요!)"
+            )
         else:
             print(f"🥇 현재 최고 점수: {self.best_score:g}점")
+
+        print("========================================")
+
+    def show_history(self) -> None:
+        """💡 히스토리 기록 출력"""
+        print("\n========================================")
+        print("         📜 플레이 히스토리")
+        print("========================================")
+
+        if not self.history:
+            print("⚠️ 저장된 플레이 히스토리가 없습니다.")
+            print("========================================")
+            return
+
+        for idx, rec in enumerate(self.history, start=1):
+            played_at = rec.get("played_at", "일자 미상")
+            total = rec.get("total_questions", 0)
+            score = rec.get("score", 0.0)
+            print(
+                f"[{idx}] {played_at} | 푼 문제 수: {total}개 | 획득 점수: {score:g}점"
+            )
 
         print("========================================")
 
