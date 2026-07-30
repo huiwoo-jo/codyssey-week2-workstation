@@ -1,6 +1,7 @@
 # src/game.py
 import json
 import os
+import random
 from src.quiz import Quiz, get_default_quizzes
 from src.utils import get_validated_input, get_validated_string_input
 
@@ -108,17 +109,21 @@ class QuizGame:
 
     # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
-        """퀴즈 풀기 및 최고 점수 비교/갱신"""
+        """퀴즈 풀기 (랜덤 출제 적용) 및 최고 점수 비교/갱신"""
         if not self.quizzes:
             print("\n⚠️ 등록된 퀴즈가 없습니다. 퀴즈를 먼저 추가해 주세요.")
             return
 
-        print(f"\n총 {len(self.quizzes)}문제를 시작합니다!")
+        # 원본 리스트 보호를 위해 복사 후 랜덤 셔플
+        quizzes_to_play = self.quizzes.copy()
+        random.shuffle(quizzes_to_play)
+
+        print(f"\n총 {len(quizzes_to_play)}문제를 시작합니다! (랜덤 출제)")
         print("========================================")
 
         score = 0
-        for idx, quiz in enumerate(self.quizzes, start=1):
-            print(f"\n[문제 {idx}/{len(self.quizzes)}]")
+        for idx, quiz in enumerate(quizzes_to_play, start=1):
+            print(f"\n[문제 {idx}/{len(quizzes_to_play)}]")
             print(f"Q. {quiz.question}")
 
             for choice_idx, choice in enumerate(quiz.choices, start=1):
@@ -134,10 +139,9 @@ class QuizGame:
             else:
                 print(f"❌ 오답입니다. (정답: {quiz.answer}번)")
 
-        self._display_result(score, len(self.quizzes))
+        self._display_result(score, len(quizzes_to_play))
 
         # 💡 첫 플레이이거나 기존 최고 점수보다 높을 경우 최고 점수로 인정 및 갱신
-        if not self.has_played or score > self.high_score:
         if not self.has_played or score > self.best_score:
             if not self.has_played:
                 print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점")
