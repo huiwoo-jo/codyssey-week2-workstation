@@ -13,7 +13,7 @@ class QuizGame:
     def __init__(self) -> None:
         """QuizGame 인스턴스 생성 시 state.json에서 데이터 로드"""
         self.quizzes: list[Quiz] = []
-        self.high_score: int = 0
+        self.best_score: int = 0
         self.has_played: bool = False
         self.load_state()
 
@@ -34,11 +34,11 @@ class QuizGame:
                     raise ValueError("quizzes 필드가 리스트 형태가 아닙니다.")
                 self.quizzes = [Quiz.from_dict(q) for q in raw_quizzes]
 
-                # 2. high_score 검증
-                high_score = data.get("high_score", 0)
-                if not isinstance(high_score, int) or isinstance(high_score, bool) or high_score < 0:
-                    raise ValueError("high_score 필드는 0 이상의 정수여야 합니다.")
-                self.high_score = high_score
+                # 2. best_score 검증
+                best_score = data.get("best_score", 0)
+                if not isinstance(best_score, int) or isinstance(best_score, bool) or best_score < 0:
+                    raise ValueError("best_score 필드는 0 이상의 정수여야 합니다.")
+                self.best_score = best_score
 
                 # 3. has_played 검증
                 has_played = data.get("has_played", False)
@@ -52,7 +52,7 @@ class QuizGame:
                 print(f"⚠️ state.json 데이터 손상 또는 형식이 유효하지 않아 기본 데이터로 초기화합니다. ({e})")
 
         self.quizzes = get_default_quizzes()
-        self.high_score = 0
+        self.best_score = 0
         self.has_played = False
         self.save_state()
 
@@ -60,7 +60,7 @@ class QuizGame:
         """임시 파일 작성 후 교체하는 원자적 쓰기(Atomic Write) 방식으로 state.json 안전하게 저장"""
         temp_file = f"{STATE_FILE}.tmp"
         data = {
-            "high_score": self.high_score,
+            "best_score": self.best_score,
             "has_played": self.has_played,
             "quizzes": [quiz.to_dict() for quiz in self.quizzes]
         }
@@ -101,7 +101,7 @@ class QuizGame:
             elif choice == 3:
                 self.list_quizzes()
             elif choice == 4:
-                self.show_high_score()
+                self.show_best_score()
             elif choice == 5:
                 print("\n게임을 종료합니다. 이용해 주셔서 감사합니다!")
                 break
@@ -138,16 +138,16 @@ class QuizGame:
 
         # 💡 첫 플레이이거나 기존 최고 점수보다 높을 경우 최고 점수로 인정 및 갱신
         if not self.has_played or score > self.high_score:
+        if not self.has_played or score > self.best_score:
             if not self.has_played:
                 print(f"\n🎉 첫 퀴즈 완료! 최고 점수가 등록되었습니다: {score}점")
             else:
-                print(f"\n🎉 최고 점수가 갱신되었습니다! ({self.high_score}점 ➔ {score}점)")
+                print(f"\n🎉 최고 점수가 갱신되었습니다! ({self.best_score}점 ➔ {score}점)")
             
-            self.high_score = score
+            self.best_score = score
             self.has_played = True
             self.save_state()
         else:
-            # 첫 플레이는 아니지만 점수가 갱신되지 않았더라도 완주 상태를 유지 및 저장
             if not self.has_played:
                 self.has_played = True
                 self.save_state()
@@ -192,8 +192,8 @@ class QuizGame:
 
         print("\n========================================")
 
-    def show_high_score(self) -> None:
-        """최고 점수 확인 (플레이 기록 존재 여부 판별)"""
+    def show_best_score(self) -> None:
+        """최고 점수 확인"""
         print("\n========================================")
         print("            🏆 최고 점수 확인")
         print("========================================")
@@ -201,7 +201,7 @@ class QuizGame:
         if not self.has_played:
             print("⚠️ 아직 진행한 퀴즈 기록이 없습니다. (퀴즈를 풀고 점수를 등록해 보세요!)")
         else:
-            print(f"🥇 현재 최고 점수: {self.high_score}점")
+            print(f"🥇 현재 최고 점수: {self.best_score}점")
 
         print("========================================")
 
