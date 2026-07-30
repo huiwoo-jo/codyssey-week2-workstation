@@ -5,6 +5,8 @@ import os
 from src.quiz import Quiz, get_default_quizzes
 from src.utils import get_validated_input
 
+STATE_FILE = "state.json"
+
 class QuizGame:
     """게임 진행 및 퀴즈 데이터(state.json) 관리를 담당하는 클래스"""
 
@@ -26,13 +28,18 @@ class QuizGame:
             except (json.JSONDecodeError, KeyError):
                 print("⚠️ state.json 데이터 손상으로 기본 데이터로 초기화합니다.")
 
-    def __init__(self, quizzes: list[Quiz]) -> None:
-        """퀴즈 데이터 호출"""
-        self.quizzes: list[Quiz] = quizzes
+        # 파일이 없거나 손상된 경우 초기 기본 데이터 세팅 및 최초 저장
+        self.quizzes = get_default_quizzes()
+        self.save_state()
 
-    def start(self) -> None:
-        """퀴즈 풀기 전체 흐름 실행"""
-        # 퀴즈가 없는 경우 예외 처리
+    def save_state(self) -> None:
+        """현재 퀴즈 목록을 state.json 파일에 저장"""
+        data = {
+            "quizzes": [quiz.to_dict() for quiz in self.quizzes]
+        }
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+
     # --- [메뉴 및 메인 루프] ---
     def display_menu(self) -> None:
         """[화면] 게임 메뉴 표시"""
@@ -63,6 +70,8 @@ class QuizGame:
             elif choice == 5:
                 print("\n게임을 종료합니다. 이용해 주셔서 감사합니다!")
                 break
+
+    # --- [세부 기능 메서드] ---
     def start_quiz(self) -> None:
         """퀴즈 풀기 실행"""
         if not self.quizzes:
@@ -95,6 +104,55 @@ class QuizGame:
 
         # 최종 결과 출력
         self._display_result(score, len(self.quizzes))
+
+    def add_quiz(self) -> None:
+        """새 퀴즈 추가 및 state.json 영속화"""
+        print("\n========================================")
+        print("            ➕ 새 퀴즈 추가")
+        print("========================================")
+
+        while True:
+            question = input("문제 내용을 입력하세요: ").strip()
+            if question:
+                break
+            print("⚠️ 문제 내용은 비어 있을 수 없습니다.")
+
+        choices = []
+        for i in range(1, 5):
+            while True:
+                choice = input(f"선택지 {i}번을 입력하세요: ").strip()
+                if choice:
+                    choices.append(choice)
+                    break
+                print("⚠️ 선택지 내용은 비어 있을 수 없습니다.")
+
+        answer = get_validated_input("정답 번호를 입력하세요 (1-4): ", 1, 4)
+
+        new_quiz = Quiz(question=question, choices=choices, answer=answer)
+        self.quizzes.append(new_quiz)
+
+        # 퀴즈 추가 직후 state.json 저장
+        self.save_state()
+        print("\n✅ 새 퀴즈가 성공적으로 등록 및 state.json에 저장되었습니다!")
+
+    def list_quizzes(self) -> None:
+        """등록된 퀴즈 목록 보기 (비어있을 경우 예외 처리)"""
+        print("\n========================================")
+        print("            📋 퀴즈 목록")
+        print("========================================")
+
+        if not self.quizzes:
+            print("⚠️ 등록된 퀴즈가 없습니다.")
+            print("========================================")
+            return
+
+        for idx, quiz in enumerate(self.quizzes, start=1):
+            print(f"\n[{idx}] {quiz.question}")
+            for choice_idx, choice in enumerate(quiz.choices, start=1):
+                mark = " (정답)" if choice_idx == quiz.answer else ""
+                print(f"    {choice_idx}) {choice}{mark}")
+
+        print("\n========================================")
 
     def _display_result(self, score: int, total: int) -> None:
         """최종 결과 출력"""
