@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 import os
 import random
+import sys
 from src.quiz import Quiz, get_default_quizzes
 from src.utils import (
     get_validated_input,
@@ -248,8 +249,17 @@ class QuizGame:
             choices.append(choice)
 
         answer = get_validated_input("정답 번호를 입력하세요 (1-4): ", 1, 4)
-        hint = get_validated_string_input("힌트를 입력하세요 (선택 사항, Enter 시 건너뜀): ").strip()
 
+        try:
+            hint = input(
+                "힌트를 입력하세요 (선택 사항, Enter 시 건너뜀): "
+            ).strip()
+        except (KeyboardInterrupt, EOFError):
+            print(
+                "\n\n⚠️ 프로그램 종료 요청이 감지되었습니다. 퀴즈를 종료합니다."
+            )
+            sys.exit(0)
+            
         new_quiz = Quiz(question=question, choices=choices, answer=answer, hint=hint)
         self.quizzes.append(new_quiz)
 
