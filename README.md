@@ -19,7 +19,7 @@
 ### 실행 환경
 - **Platform:** VSCode 1.92.2
 - **Language:** Python 3.14.6
-- **Database:** JSON (`state.json`)
+- **Database/Dataset:** JSON (`state.json`)
 - **Version Control:** Git v2.46.2
 
 ### 실행 방법
